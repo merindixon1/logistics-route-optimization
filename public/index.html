@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistics Backend API Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-light);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { margin-bottom: 2rem; color: #38bdf8; text-shadow: 0 0 10px rgba(56,189,248,0.5); }
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5);
+        }
+        .card h2 { margin-top: 0; font-size: 1.25rem; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-right: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+        button:hover { background-color: #2563eb; transform: translateY(-2px); }
+        button.success { background-color: var(--success); }
+        button.success:hover { background-color: #059669; }
+        pre {
+            background-color: #0f172a;
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            color: #a7f3d0;
+            min-height: 100px;
+            max-height: 300px;
+            font-size: 0.85rem;
+            border: 1px solid #334155;
+        }
+        .status { margin-bottom: 1rem; font-weight: 600; color: #fcd34d; }
+    </style>
+</head>
+<body>
+
+    <h1>Logistics Route Optimization API</h1>
+    
+    <div class="dashboard">
+        <div class="card">
+            <h2>1. Authentication</h2>
+            <p>Test login to get JWT Token.</p>
+            <button id="btnLogin">Login (Admin)</button>
+            <div class="status" id="authStatus">Status: Waiting...</div>
+            <pre id="authResult">{}</pre>
+        </div>
+
+        <div class="card">
+            <h2>2. Get Optimal Route</h2>
+            <p>Find fastest path from NY to Chicago.</p>
+            <button id="btnPath" class="success">Get Optimal Path</button>
+            <div class="status" id="pathStatus">Status: Waiting...</div>
+            <pre id="pathResult">{}</pre>
+        </div>
+
+        <div class="card">
+            <h2>3. Detect Cycles</h2>
+            <p>Detect inefficiencies/cycles in the network.</p>
+            <button id="btnCycles" class="success">Detect Cycles</button>
+            <div class="status" id="cyclesStatus">Status: Waiting...</div>
+            <pre id="cyclesResult">{}</pre>
+        </div>
+
+        <div class="card">
+            <h2>4. Analytics (Fastest Routes)</h2>
+            <p>Get top 5 fastest routes across the system.</p>
+            <button id="btnAnalytics" class="success">Get Fastest Routes</button>
+            <div class="status" id="analyticsStatus">Status: Waiting...</div>
+            <pre id="analyticsResult">{}</pre>
+        </div>
+    </div>
+
+    <script>
+        let token = '';
+        let sourceId = '';
+        let destId = '';
+
+        async function login() {
+            document.getElementById('authStatus').innerText = 'Status: Authenticating...';
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: 'admin@logistics.com', password: 'password123' })
+                });
+                const data = await res.json();
+                document.getElementById('authResult').innerText = JSON.stringify(data, null, 2);
+                if (data.token) {
+                    token = data.token;
+                    document.getElementById('authStatus').innerText = 'Status: Success ✅ (Token Saved)';
+                    
+                    // Fetch hubs right after to setup optimal route test
+                    const hubsRes = await fetch('/api/hubs', { headers: { 'Authorization': `Bearer ${token}` }});
+                    const hubsData = await hubsRes.json();
+                    if(hubsData.data && hubsData.data.length >= 2) {
+                        sourceId = hubsData.data[0]._id;
+                        destId = hubsData.data[1]._id;
+                    }
+                } else {
+                    document.getElementById('authStatus').innerText = 'Status: Failed ❌';
+                }
+            } catch (err) {
+                document.getElementById('authResult').innerText = String(err);
+                document.getElementById('authStatus').innerText = 'Status: Error ❌';
+            }
+        }
+
+        async function getPath() {
+            if (!token) return alert('Please Login first!');
+            document.getElementById('pathStatus').innerText = 'Status: Fetching...';
+            try {
+                const res = await fetch(`/api/optimization/path?sourceId=${sourceId}&destinationId=${destId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                document.getElementById('pathResult').innerText = JSON.stringify(data, null, 2);
+                document.getElementById('pathStatus').innerText = 'Status: Success ✅';
+            } catch (err) {
+                document.getElementById('pathResult').innerText = String(err);
+                document.getElementById('pathStatus').innerText = 'Status: Error ❌';
+            }
+        }
+
+        async function detectCycles() {
+            if (!token) return alert('Please Login first!');
+            document.getElementById('cyclesStatus').innerText = 'Status: Analyzing...';
+            try {
+                const res = await fetch(`/api/optimization/detect-cycles`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                document.getElementById('cyclesResult').innerText = JSON.stringify(data, null, 2);
+                document.getElementById('cyclesStatus').innerText = 'Status: Success ✅';
+            } catch (err) {
+                document.getElementById('cyclesResult').innerText = String(err);
+                document.getElementById('cyclesStatus').innerText = 'Status: Error ❌';
+            }
+        }
+
+        async function getAnalytics() {
+            if (!token) return alert('Please Login first!');
+            document.getElementById('analyticsStatus').innerText = 'Status: Loading...';
+            try {
+                const res = await fetch(`/api/routes/analytics/fastest`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                document.getElementById('analyticsResult').innerText = JSON.stringify(data, null, 2);
+                document.getElementById('analyticsStatus').innerText = 'Status: Success ✅';
+            } catch (err) {
+                document.getElementById('analyticsResult').innerText = String(err);
+                document.getElementById('analyticsStatus').innerText = 'Status: Error ❌';
+            }
+        }
+
+        document.getElementById('btnLogin').addEventListener('click', login);
+        document.getElementById('btnPath').addEventListener('click', getPath);
+        document.getElementById('btnCycles').addEventListener('click', detectCycles);
+        document.getElementById('btnAnalytics').addEventListener('click', getAnalytics);
+    </script>
+</body>
+</html>
